@@ -12,7 +12,7 @@ $ python -m pytest -q
 96 passed in 1.09s
 ```
 
-96 test cases — order AC1 requires ≥30 全部通过：满足（96/96 绿）。
+97 test cases — order AC1 requires ≥30 全部通过：满足（97/97 绿）。
 
 Per-rule-group counts (from the verbose run, test-id prefixes):
 
@@ -32,7 +32,8 @@ Per-rule-group counts (from the verbose run, test-id prefixes):
 | 跨会所隔离（列表盲区/详情 404 等体/动作 404/B 看得见 B 对照组） | test_location_isolation.py | 10 |
 | 手动发起对象 ACL（有权 201/无权 403/主管不豁免/空 ACL 全岗 403/跨会所 404） | test_object_access.py | 6 |
 | 矩阵文档一致性（提交版=现渲染/8 岗位/11 动作/订单规则逐字对照） | test_matrix_doc.py | 4 |
-| **合计** | | **96** |
+| 工厂非单例实证（client1 变更对第二次 build_app 不可见） | test_location_isolation.py | 1 |
+| **合计** | | **97** |
 
 ## 2. Sample escalations quoted in the proposal (real outputs)
 

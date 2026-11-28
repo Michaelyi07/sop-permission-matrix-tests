@@ -85,7 +85,7 @@ Documented implementation choices:
 
 ```bash
 python generate_matrix.py     # regenerate the matrix doc (idempotent)
-python -m pytest -q           # 96 tests, all pass
+python -m pytest -q           # 97 tests, all pass
 python -m pytest -v           # per-case output; test ids match matrix cells
                               # (on Windows consoles CJK ids may render as
                               #  \uXXXX escapes — decode before eyeballing)

@@ -80,3 +80,19 @@ def test_control_cross_site_missing_id_same_as_cross_site_existing(client):
     r_cross = call_as(client, "u-sup", "GET", "/api/sop/instances/ins-2")
     assert r_missing.status_code == 404 and r_cross.status_code == 404
     assert r_missing.json() == r_cross.json() == NOT_FOUND_BODY
+
+
+def test_app_factory_yields_fresh_state(client):
+    # 反「工厂单例化」：client1 发起新实例后，第二个 build_app() 实例看不到它
+    from fastapi.testclient import TestClient
+    from app.main import build_app
+
+    r = call_as(client, "u-ops", "POST", "/api/sop/templates/tpl-1/instances")
+    assert r.status_code == 201
+    new_id = r.json()["instance"]
+
+    with TestClient(build_app()) as client2:
+        r2 = call_as(client2, "u-ops", "GET", "/api/sop/instances")
+        ids = {row["id"] for row in r2.json()}
+        assert new_id not in ids          # 全新状态：client1 的变更不可见
+        assert "ins-1" in ids             # 种子数据齐全

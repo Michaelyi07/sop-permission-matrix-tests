@@ -50,13 +50,19 @@ def build_app() -> FastAPI:
     def deny(code: str = pt.DENIED_CODE) -> HTTPException:
         return HTTPException(status_code=403, detail={"error": code})
 
+    def not_found():
+        """404 as an explicit JSONResponse: the body is the literal constant
+        {"detail": "Not Found"} — independent of Pydantic/FastAPI serialization
+        behavior (anti-enumeration equality asserted in tests)."""
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
     # ---------------- templates ----------------
 
     @app.put("/api/sop/templates/{template_id}/draft")
     def edit_draft(template_id: str, body: DraftBody, user: User = Depends(auth)):
         tpl = store.templates.get(template_id)
         if tpl is None or tpl.site_id != user.site_id:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         if not pt.role_allowed("template_draft_edit", user.role):
             raise deny()
         return {"ok": True, "template": tpl.id, "status": tpl.status}
@@ -65,7 +71,7 @@ def build_app() -> FastAPI:
     def publish(template_id: str, user: User = Depends(auth)):
         tpl = store.templates.get(template_id)
         if tpl is None or tpl.site_id != user.site_id:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         if not pt.role_allowed("template_publish", user.role):
             raise deny()
         tpl.status = "published"
@@ -75,7 +81,7 @@ def build_app() -> FastAPI:
     def deactivate(template_id: str, user: User = Depends(auth)):
         tpl = store.templates.get(template_id)
         if tpl is None or tpl.site_id != user.site_id:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         if not pt.role_allowed("template_deactivate", user.role):
             raise deny()
         tpl.status = "deactivated"
@@ -87,7 +93,7 @@ def build_app() -> FastAPI:
     def initiate(template_id: str, user: User = Depends(auth)):
         tpl = store.templates.get(template_id)
         if tpl is None or tpl.site_id != user.site_id:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         obj = store.objects.get(tpl.object_id)
         if obj is None or user.id not in obj.acl_user_ids:
             # order: 手动发起实例需对业务对象有访问权 — no role bypasses the ACL
@@ -103,11 +109,11 @@ def build_app() -> FastAPI:
     def reassign(instance_id: str, body: ReassignBody, user: User = Depends(auth)):
         inst = store.get_instance_scoped(instance_id, user.site_id)
         if inst is None:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         if not pt.role_allowed("instance_reassign", user.role):
             raise deny()
         if body.new_executor_id not in iam.users:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         for todo in store.todos.values():
             if todo.instance_id == inst.id:
                 todo.executor_id = body.new_executor_id
@@ -117,7 +123,7 @@ def build_app() -> FastAPI:
     def cancel(instance_id: str, user: User = Depends(auth)):
         inst = store.get_instance_scoped(instance_id, user.site_id)
         if inst is None:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         if not pt.role_allowed("instance_cancel", user.role):
             raise deny()
         inst.status = "cancelled"
@@ -132,7 +138,7 @@ def build_app() -> FastAPI:
     def instance_detail(instance_id: str, user: User = Depends(auth)):
         inst = store.get_instance_scoped(instance_id, user.site_id)
         if inst is None:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         return {"id": inst.id, "template_id": inst.template_id, "status": inst.status}
 
     # ---------------- todos: start / complete / skip (执行人或被委托人) ----------------
@@ -140,7 +146,7 @@ def build_app() -> FastAPI:
     def _todo_action(todo_id: str, user: User, action: str, new_status: str):
         todo = store.get_todo_scoped(todo_id, user.site_id)
         if todo is None:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         # order: 仅执行人或被委托人 — supervisors included in the denial
         if user.id not in (todo.executor_id, todo.delegatee_id):
             raise deny()
@@ -165,7 +171,7 @@ def build_app() -> FastAPI:
     def feedback(instance_id: str, body: FeedbackBody, user: User = Depends(auth)):
         inst = store.get_instance_scoped(instance_id, user.site_id)
         if inst is None:
-            raise HTTPException(status_code=404, detail=NOT_FOUND["detail"])
+            return not_found()
         tpl = store.templates[inst.template_id]
         if user.role != tpl.responsible_role:
             raise deny()

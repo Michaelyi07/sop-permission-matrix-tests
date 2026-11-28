@@ -1,4 +1,4 @@
-# Verification Log — #2556 SOP 权限矩阵与数据范围测试（S3-SOP-018）
+# Verification Log — SOP Permission & Data-Scope Test Suite
 
 All commands run for real on this machine; outputs are raw. No 「预期输出」
 wording. Environment: Windows (bash), Python 3.13.14, FastAPI 0.165.0,
@@ -9,10 +9,10 @@ stubs/mock for the S2-IAM dependency). Date: 2026-11-28.
 
 ```
 $ python -m pytest -q
-93 passed in 1.07s
+96 passed in 1.09s
 ```
 
-93 test cases — order AC1 requires ≥30 全部通过：满足（93/93 绿）。
+96 test cases — order AC1 requires ≥30 全部通过：满足（96/96 绿）。
 
 Per-rule-group counts (from the verbose run, test-id prefixes):
 
@@ -25,12 +25,14 @@ Per-rule-group counts (from the verbose run, test-id prefixes):
 | 取消实例 ×8（仅主管，7 反例） | test_sop_permissions.py | 8 |
 | 团队待办查看 ×8（仅主管，7 反例） | test_sop_permissions.py | 8 |
 | 待办开始/完成/跳过（执行人、被委托人 200；主管与无关岗 403） | test_sop_permissions.py | 12 |
-| 反馈处理（模板负责岗位=会员经理 ×8 岗位） | test_sop_permissions.py | 8 |
+| 反馈处理（模板负责岗位 ×8 岗位，岗位从模板字段读取） | test_sop_permissions.py | 8 |
+| 反馈处理第二模板数据驱动（tpl-2 负责岗位=商机经理翻转通过者） | test_sop_permissions.py | 1 |
+| 认证桩 401（未知用户 / 缺失头） | test_sop_permissions.py | 2 |
 | 表内口径断言（角色集/仅条款映射/对象级动作不入角色表/用例数≥30） | test_sop_permissions.py | 5 |
 | 跨会所隔离（列表盲区/详情 404 等体/动作 404/B 看得见 B 对照组） | test_location_isolation.py | 10 |
 | 手动发起对象 ACL（有权 201/无权 403/主管不豁免/空 ACL 全岗 403/跨会所 404） | test_object_access.py | 6 |
 | 矩阵文档一致性（提交版=现渲染/8 岗位/11 动作/订单规则逐字对照） | test_matrix_doc.py | 4 |
-| **合计** | | **93** |
+| **合计** | | **96** |
 
 ## 2. Sample escalations quoted in the proposal (real outputs)
 

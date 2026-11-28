@@ -129,16 +129,46 @@ def test_todo_actions_executor_or_delegatee_only(client, url, user, expect, note
 # ---- feedback: 模板负责岗位 (tpl-1.responsible_role = 会员经理) ----
 
 FEEDBACK = "/api/sop/instances/ins-1/feedback"
-TPL1_RESPONSIBLE_ROLE = "会员经理"  # tpl-1.responsible_role (feedback: 模板负责岗位)
 
 
 @pytest.mark.parametrize("role", pt.ROLES, ids=[f"feedback_handle[{r}]" for r in pt.ROLES])
 def test_feedback_responsible_role_only(client, role):
-    expect = 200 if role == TPL1_RESPONSIBLE_ROLE else 403
+    # responsible role is read from the seeded template, not hardcoded —
+    # keeps this test honest if the seed changes
+    from app.main import store
+    responsible = store.templates["tpl-1"].responsible_role
+    expect = 200 if role == responsible else 403
     r = as_role(client, role, "POST", FEEDBACK, {"comment": "fictional"})
     assert r.status_code == expect, f"role={role} got {r.status_code} {r.text}"
     if expect == 403:
         assert r.json()["detail"]["error"] == "permission_denied"
+
+
+def test_feedback_second_template_data_driven(client):
+    # ins-9 belongs to tpl-2 (responsible role = 商机经理) — proves the rule
+    # reads template.responsible_role instead of a hardcoded role: a different
+    # template flips which role passes
+    from app.main import store
+    responsible = store.templates["tpl-2"].responsible_role
+    r_ok = call_as(client, ROLE_USER[responsible], "POST",
+                   "/api/sop/instances/ins-9/feedback", json_body={"comment": "fictional"})
+    assert r_ok.status_code == 200
+    # the responsible role of tpl-1 must be denied on tpl-2's instance
+    other = "会员经理" if responsible != "会员经理" else "运营主管"
+    r_denied = call_as(client, ROLE_USER[other], "POST",
+                       "/api/sop/instances/ins-9/feedback", json_body={"comment": "fictional"})
+    assert r_denied.status_code == 403
+    assert r_denied.json()["detail"]["error"] == "permission_denied"
+
+
+def test_unknown_user_401(client):
+    r = client.request("GET", "/api/sop/instances", headers={"X-User-Id": "u-ghost"})
+    assert r.status_code == 401
+
+
+def test_missing_header_401(client):
+    r = client.request("GET", "/api/sop/instances")
+    assert r.status_code == 401
 
 
 # ---- matrix/table sanity ----

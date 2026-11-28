@@ -1,0 +1,86 @@
+Solution — SOP Permission Matrix & Data-Scope Test Suite
+
+Public repo (anonymously retrievable, contains every file named below):
+https://github.com/Michaelyi07/sop-permission-matrix-tests
+Commit: b0f4b28 (pushed 2026-11-28; full SHA b0f4b287e27fd1a893e2f759eb0dbc022c9c276b).
+
+## Deliverables (all in the repo)
+
+- 权限测试套件: tests/test_sop_permissions.py（岗位×动作参数化矩阵测试、待办执行人/被委托人规则、反馈负责岗位规则）、tests/test_location_isolation.py（跨会所隔离）、tests/test_object_access.py（对象 ACL）、tests/test_matrix_doc.py（矩阵文档一致性闸）
+- 权限矩阵 Markdown: docs/sop_permission_matrix.md（由 permission_table.py 单源生成，generate_matrix.py 幂等渲染）
+- 测试报告: verification_log.md（真实命令+原始输出+逐组用例数）
+- S2-IAM 桩与 SOP 端点桩: app/iam.py、app/sop.py、app/main.py（README「集成点（S2-IAM 桩）」写明对接换点）
+- 权限单源表: permission_table.py（应用强制、矩阵生成、测试三方共用同一张表）
+
+## Acceptance criteria — how each is met and verified
+
+AC1. ≥ 30 个权限测试用例全部通过
+
+实测 96 个用例全部通过（≥30 下限满足），真实输出：
+
+```
+$ python -m pytest -q
+96 passed in 1.19s
+```
+
+逐组计数（verification_log.md 有同表）：模板草稿编辑×8、发布×8、停用×8、改派×8、取消×8、团队待办查看×8（以上每组含订单「仅」条款的全部 403 反例）、待办开始/完成/跳过 12（执行人 200、被委托人 200、主管 403、无关岗 403）、反馈处理 8+1（含第二模板翻转通过者的数据驱动证明）、认证桩 401×2、口径断言 5、跨会所隔离 10、对象 ACL 6、矩阵文档一致性 4。
+
+AC2. README 附岗位 × 动作的权限矩阵表，与测试用例一一对应
+
+README 内嵌 11 动作 × 8 岗位矩阵表（前台、运营专员、会员经理、商机经理、招商顾问、运营主管、知识管理员、管理层——订单原文逐字岗位名）。三处同源一致并被测试锁定：README 表 = docs/sop_permission_matrix.md = permission_table.py 渲染（tests/test_matrix_doc.py::test_matrix_doc_matches_table_render 断言提交版与现渲染逐字相等）。测试 id 形如 template_publish[运营专员]，与矩阵行列格一一对应；test_matrix_doc.py 另断言 8 岗位名与 11 动作名全部出现在矩阵文档、订单规则逐字对照段（仅运营主管与知识管理员/仅执行人或被委托人/仅主管/需对业务对象有访问权/模板负责岗位/主管，限本会所）全部在文档中。
+
+AC3. 跨会所隔离用例通过
+
+tests/test_location_isolation.py 10 例全过：会所 A 主管的实例列表不含会所 B 实例、团队待办恰为本会所全集 {td-1, td-2}、B 实例详情 404、对 B 实例的反馈/改派/取消均 404（会所范围先于权限判定）、A 会所执行人操作 B 待办 404；对照组证明是范围隔离而非功能损坏（B 主管看 B 实例 200、B 团队待办恰为 {td-3}）；不存在 id 与跨会所 id 返回完全相同的 404 体 {"detail": "Not Found"}（防存在性泄漏）。
+
+## Order rules (verbatim) → enforcement
+
+- 发布与停用（仅运营主管与知识管理员）：ROLE_ACTIONS["template_publish"/"template_deactivate"] == {"运营主管", "知识管理员"}，6 反例/动作（如 运营专员发布 → 403 permission_denied）
+- 待办开始 / 完成 / 跳过（仅执行人或被委托人）：route 按 user.id ∈ (todo.executor_id, todo.delegatee_id) 判定，主管也在拒绝集（12 例含 主管 403×3）
+- 改派与取消实例（仅主管）：映射 运营主管（8 岗位唯一主管角色，口径已声明），7 反例/动作
+- 手动发起实例（需对业务对象有访问权）：模板关联业务对象的 ACL 决定，角色不豁免——主管无 ACL 403 no_object_access；空 ACL 对象对全部 8 岗位 403；有权用户 201
+- 反馈处理（模板负责岗位）：route 读 template.responsible_role；数据驱动性由第二模板用例证明（tpl-2 负责岗位=商机经理，同一批角色在新模板下通过者翻转）
+- 团队待办查看（主管，限本会所）：GET /api/sop/todos/team 按 user.site_id 过滤
+
+## Matrix table (as generated; identical to docs/ and README)
+
+| 动作 \ 岗位 | 前台 | 运营专员 | 会员经理 | 商机经理 | 招商顾问 | 运营主管 | 知识管理员 | 管理层 |
+|---|---|---|---|---|---|---|---|---|
+| 模板草稿编辑 | ✗ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ |
+| 发布 | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ |
+| 停用 | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ |
+| 手动发起实例 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 |
+| 待办开始 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 |
+| 待办完成 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 |
+| 待办跳过 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 |
+| 改派实例 | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| 取消实例 | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| 反馈处理 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 | 按对象规则 |
+| 团队待办查看（限本会所） | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+
+对象级规则展开：手动发起实例=需对业务对象有访问权（对象 ACL；任何角色都不豁免，含运营主管）；待办开始=仅执行人或被委托人（主管也不例外）；待办完成=仅执行人或被委托人（主管也不例外）；待办跳过=仅执行人或被委托人（主管也不例外）；反馈处理=模板负责岗位。
+
+测试隔离口径：应用为工厂函数 build_app()——每个测试用例获得全新 IAM 与 SOP 内存状态（无跨用例共享可变状态、无清理顺序依赖），「同会所对照组」与「跨会所盲区组」互不影响；repo 内 `python -m pytest -q` 96 passed 可复现。
+
+## Verification record (real commands, raw outputs; full detail in verification_log.md)
+
+Environment: Python 3.13.14, FastAPI 0.165.0, pytest 9.2.0, httpx 0.28.1. No database required (order allows stubs/mock for S2-IAM).
+
+```
+$ python generate_matrix.py
+matrix written: ...\docs\sop_permission_matrix.md     # rerun → git diff empty (idempotent)
+
+$ python -m pytest -q
+96 passed in 1.19s
+
+$ python -m pytest -v -k "publish or cross_site_instance or no_object_access" (节选)
+tests/test_sop_permissions.py::test_publish[运营专员] PASSED            ← 反例 403
+tests/test_location_isolation.py::test_detail_cross_site_instance_404_equal_body PASSED
+tests/test_object_access.py::test_supervisor_without_object_access_still_denied PASSED
+```
+
+提交前经独立上下文审查（1 BLOCKER / 1 MAJOR / 3 MINOR，全部修复）：交付文件中的平台工单号清除；「反馈处理读模板字段而非写死」由第二模板数据驱动用例证明（变异实验验证测试可区分）；401 路径补测；期望值改为从种子数据读取；矩阵文档 Windows 控制台中文 id 转义的展示口径在 README 注明。
+
+## Scope and boundaries
+
+$95 flat, one-time fee, no recurring charge. Exclusions honored: no S2-IAM implementation（桩+对接点）、no SOP feature development（仅测试；端点未合并处用内存桩）、no third-party fees、no other work orders。All data fictional; no client name; no real personal or enterprise information. Revision 1 covers the suite and docs; new roles/actions billed separately.

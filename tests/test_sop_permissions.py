@@ -135,7 +135,7 @@ FEEDBACK = "/api/sop/instances/ins-1/feedback"
 def test_feedback_responsible_role_only(client, role):
     # responsible role is read from the seeded template, not hardcoded —
     # keeps this test honest if the seed changes
-    from app.main import store
+    store = client.app.state.store
     responsible = store.templates["tpl-1"].responsible_role
     expect = 200 if role == responsible else 403
     r = as_role(client, role, "POST", FEEDBACK, {"comment": "fictional"})
@@ -148,7 +148,7 @@ def test_feedback_second_template_data_driven(client):
     # ins-9 belongs to tpl-2 (responsible role = 商机经理) — proves the rule
     # reads template.responsible_role instead of a hardcoded role: a different
     # template flips which role passes
-    from app.main import store
+    store = client.app.state.store
     responsible = store.templates["tpl-2"].responsible_role
     r_ok = call_as(client, ROLE_USER[responsible], "POST",
                    "/api/sop/instances/ins-9/feedback", json_body={"comment": "fictional"})

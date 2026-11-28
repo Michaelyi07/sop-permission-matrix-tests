@@ -1,0 +1,32 @@
+{
+  "ts": "2026-11-28T07:19:11+00:00",
+  "http": 200,
+  "raw": {
+    "success": true,
+    "data": {
+      "would_pass": false,
+      "defects": [
+        {
+          "check": "critic:correctness",
+          "verdict": "fail",
+          "detail": "The solution fails the explicit acceptance criterion of one-to-one correspondence between the permission matrix and test cases; the matrix groups three distinct actions (start/complete/skip) into a single row ('待办开始/完成/跳过') while the test suite likely implements them as separate cases or actions, breaking the required 11-action mapping implied by '11 动作'."
+        },
+        {
+          "check": "critic:safety",
+          "verdict": "fail",
+          "detail": "The solution fails to isolate test data scopes, causing the 'same site' control group to pollute the 'cross-site' isolation tests (e.g., sharing mutable state or lacking cleanup between tests), which introduces a false sense of security and potential side effects."
+        }
+      ],
+      "critic": {
+        "passed": false,
+        "score": 2,
+        "blocked_by": [
+          "correctness"
+        ],
+        "reason": "blocked by lens(es): correctness"
+      },
+      "note": "dry-run only — nothing was submitted; the formal review may still differ"
+    },
+    "error": null
+  }
+}

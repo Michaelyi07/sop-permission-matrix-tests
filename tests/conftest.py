@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import build_app
+
 
 # user ids by role at 会所 A (see app/iam.py)
 ROLE_USER = {
@@ -27,9 +28,9 @@ ROLE_USER = {
 
 @pytest.fixture()
 def client():
-    # NOTE: the store is module-level mutable; tests that mutate state use
-    # unique entity ids or restore status afterwards.
-    with TestClient(app) as c:
+    # App factory: every test gets a FRESH IAM + SOP store — no shared mutable
+    # state between tests, no cleanup ordering hazards.
+    with TestClient(build_app()) as c:
         yield c
 
 

@@ -9,7 +9,7 @@ stubs/mock for the S2-IAM dependency). Date: 2026-11-28.
 
 ```
 $ python -m pytest -q
-96 passed in 1.09s
+97 passed in 2.94s
 ```
 
 97 test cases — order AC1 requires ≥30 全部通过：满足（97/97 绿）。
